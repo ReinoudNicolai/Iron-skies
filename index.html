@@ -29,7 +29,8 @@ button:disabled,button.dis{opacity:.5;cursor:default}
 .sect{font-size:11px;letter-spacing:3px;color:#d03a2e;margin:8px 0 6px;padding-bottom:3px;border-bottom:2px solid #5a1e1a;text-shadow:1px 1px 0 #000}
 .sect:first-child{margin-top:0}
 canvas#radar{width:100%;display:block;aspect-ratio:244/137;background:#000;border:3px solid;border-color:#2a2524 #7d7672 #7d7672 #2a2524}
-#build{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#build{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#build .bb{font-size:10px}#build .bb .cost{font-size:12px}
 .bb{display:flex;flex-direction:column;align-items:stretch;padding:3px;position:relative;font-size:11px;gap:2px;text-align:center;background:linear-gradient(#524b49,#2a2524)}
 .bb canvas{width:100%;aspect-ratio:4/3;display:block;border:2px solid;border-color:#0c0b0a #5a5450 #5a5450 #0c0b0a}
 .bb .nm{color:#f0d890;letter-spacing:0}
@@ -302,8 +303,25 @@ const TD={
   base:{income:120,buff:0,brange:0,aura:130},
   A:[['Trade Route',600,'+$250 per round',s=>{s.income=250}],['Black Market',1600,'+$600 per round',s=>{s.income=600}],['War Economy',4500,'+$1400 per round',s=>{s.income=1400}]],
   B:[['Radar Uplink',800,'Allies +10% fire rate',s=>{s.buff=0.10}],['Command Net',1800,'+20% rate, +10% range',s=>{s.buff=0.20;s.brange=0.10}],['Tech Center',4000,'+35% rate, +15% range',s=>{s.buff=0.35;s.brange=0.15;s.aura=170}]]}
+,
+ humvee:{name:'Humvee Patrol',cost:300,desc:'Fast machine gun on wheels. Cheap and reliable.',
+  base:{range:100,cd:0.28,dmg:1,pierce:1,kind:'sharp',ap:false,spd:620},
+  A:[['Twin MG',220,'Fires faster',s=>{s.cd=0.2}],['Grenade Launcher',650,'Damage 2, pierce 3',s=>{s.dmg=2;s.pierce=3;s.cd=0.24}],['Minigun Turret',2400,'Hose of lead',s=>{s.cd=0.07;s.pierce=3}]],
+  B:[['Armored Optics',200,'+range, AP rounds',s=>{s.range=125;s.ap=true}],['.50 Cal',700,'Damage 3, +range',s=>{s.dmg=3;s.range=140;s.pierce=4}],['Gatling Cannon',2800,'Damage 5, AP',s=>{s.dmg=5;s.cd=0.16;s.range=150;s.pierce=6}]]},
+ counter:{name:'Counter Tank',cost:750,desc:'Anti-armor cannon. Devastating vs heavy tanks.',
+  base:{range:140,cd:2.2,dmg:8,pierce:1,kind:'sharp',ap:true},
+  A:[['Autoloader',500,'Faster reload',s=>{s.cd=1.5}],['HEAT Rounds',1300,'Damage 16',s=>{s.dmg=16;s.cd=1.4}],['Depleted Uranium',4200,'Damage 40, fast',s=>{s.dmg=40;s.cd=1.0}]],
+  B:[['Fire Control',450,'+range',s=>{s.range=175}],['Long 120mm',1200,'Range 210, damage 14',s=>{s.range=210;s.dmg=14}],['Hellfire Battery',4000,'Range 260, rapid',s=>{s.range=260;s.dmg=20;s.cd=0.5}]]},
+ jet:{name:'Jet Fighter',cost:1100,desc:'Air strikes on a wide area. Bombs explode on impact.',
+  base:{range:230,cd:1.1,dmg:1,blast:34,kind:'explosive',spd:520},
+  A:[['Afterburners',700,'Faster sorties',s=>{s.cd=0.7}],['Cluster Bombs',1600,'Blast 52, damage 2',s=>{s.blast=52;s.dmg=2}],['Carpet Bombing',4300,'Blast 64, rapid',s=>{s.blast=64;s.dmg=3;s.cd=0.28}]],
+  B:[['Radar Lock',600,'Range 300',s=>{s.range=300}],['Strike Package',1500,'Damage 3, range 380',s=>{s.dmg=3;s.range=380}],['Stealth Bomber',4800,'Global range, damage 9',s=>{s.dmg=9;s.range=9999;s.blast=70}]]},
+ moab:{name:'MOAB Center',cost:2400,desc:'Global range. Colossal blast, slow reload.',
+  base:{range:9999,cd:7,dmg:6,blast:85,kind:'explosive',spd:180},
+  A:[['Fast Loaders',1400,'Reload 5s',s=>{s.cd=5}],['Twin Silos',3200,'Reload 3s',s=>{s.cd=3}],['Armageddon',9000,'Damage 12, blast 130, 1.6s',s=>{s.cd=1.6;s.dmg=12;s.blast=130}]],
+  B:[['Bigger Warhead',1800,'Blast 110, damage 9',s=>{s.blast=110;s.dmg=9}],['Thermobaric',4200,'Blast 140, damage 16',s=>{s.blast=140;s.dmg=16}],['Tactical Nuke',12000,'Blast 200, damage 60',s=>{s.blast=200;s.dmg=60;s.cd=6}]]}
 };
-const TORDER=['rifle','sniper','arc','howitzer','cryo','depot'];
+const TORDER=['rifle','humvee','sniper','counter','arc','howitzer','cryo','jet','moab','depot'];
 const MODES=['first','last','strong','close'];
 const DIFFS=[{name:'Recruit',cash:750,lives:150,mult:0.85},{name:'Veteran',cash:650,lives:100,mult:1},{name:'Elite',cash:600,lives:60,mult:1.15}];
 
@@ -391,14 +409,14 @@ function updTower(t,dt){
   const s=t.s,range=effRange(t),tg=pickTarget(t,range);if(!tg){t.cd=0;return}
   t.cd=s.cd;t.flash=0.08;
   switch(t.type){
-   case'rifle':{const d0=Math.hypot(tg.x-t.x,tg.y-t.y),p=predict(tg,d0/s.spd),dx=p.x-t.x,dy=p.y-t.y,L=Math.hypot(dx,dy)||1;
+   case'rifle':case'humvee':{const d0=Math.hypot(tg.x-t.x,tg.y-t.y),p=predict(tg,d0/s.spd),dx=p.x-t.x,dy=p.y-t.y,L=Math.hypot(dx,dy)||1;
      t.ang=Math.atan2(dy,dx);G.proj.push({k:'b',x:t.x+dx/L*14,y:t.y+dy/L*14,vx:dx/L*s.spd,vy:dy/L*s.spd,dmg:s.dmg,pierce:s.pierce,kind:s.kind,ap:s.ap,life:(range+40)/s.spd,hits:new Set()});sfx('shot');break}
-   case'sniper':{t.ang=Math.atan2(tg.y-t.y,tg.x-t.x);G.fx.push({k:'tracer',x1:t.x+Math.cos(t.ang)*22,y1:t.y+Math.sin(t.ang)*22,x2:tg.x,y2:tg.y,life:.14,max:.14});hit(tg,s.dmg,s.kind,true);sfx('snipe');break}
+   case'sniper':case'counter':{t.ang=Math.atan2(tg.y-t.y,tg.x-t.x);G.fx.push({k:'tracer',x1:t.x+Math.cos(t.ang)*22,y1:t.y+Math.sin(t.ang)*22,x2:tg.x,y2:tg.y,life:.14,max:.14});hit(tg,s.dmg,s.kind,true);sfx('snipe');break}
    case'arc':{const list=[tg],used=new Set([tg.id]);let cur=tg;
      while(list.length<s.chain){let nb=null,nd=s.cr;for(const b of G.bal){if(b.dead||used.has(b.id)||!onScreen(b))continue;const d=Math.hypot(b.x-cur.x,b.y-cur.y);if(d<nd){nd=d;nb=b}}if(!nb)break;list.push(nb);used.add(nb.id);cur=nb}
      t.ang=Math.atan2(tg.y-t.y,tg.x-t.x);const pts=[[t.x,t.y-2]];for(const b of list)pts.push([b.x,b.y]);G.fx.push({k:'bolt',pts,life:.16,max:.16});
      for(const b of list){if(b.dead)continue;if(s.stun>0&&!BT[b.type].big)b.stun=Math.max(b.stun,s.stun);hit(b,s.dmg,'energy',false)}sfx('arc');t.flash=.15;break}
-   case'howitzer':{const d0=Math.hypot(tg.x-t.x,tg.y-t.y),T=Math.max(.25,d0/s.spd),p=predict(tg,T);t.ang=Math.atan2(p.y-t.y,p.x-t.x);
+   case'howitzer':case'jet':case'moab':{const d0=Math.hypot(tg.x-t.x,tg.y-t.y),T=Math.max(t.type==='moab'?.9:.25,d0/s.spd),p=predict(tg,T);t.ang=Math.atan2(p.y-t.y,p.x-t.x);
      G.proj.push({k:'s',x0:t.x,y0:t.y,x1:p.x,y1:p.y,t:0,T,blast:s.blast,dmg:s.dmg,kind:s.kind,x:t.x,y:t.y});sfx('shot');t.flash=.12;break}
    case'cryo':{let any=false;
      for(const b of G.bal){if(b.dead||!onScreen(b))continue;if(Math.hypot(b.x-t.x,b.y-t.y)>range)continue;if(immune(b.type,'cold'))continue;any=true;
@@ -860,8 +878,15 @@ function buildUpgrades(){
    m=new MB();m.sphere(T(6,20.5,9),6.4,[.45,.7,.85],{s:.95,e:.45},16);m.torus(T(6,21,9),6.5,.4,C.steel,{s:.8},20,5);add('depot','B',3,m);
    m=new MB();m.torus(M4.id(),9,.45,gB,{e:1.4,s:.5},30,6);add('depot','B',3,m,'spin',[6,29,9],{speed:2,lm:RZ(.25)})}
 
+  for(const ty of['humvee','counter','jet','moab']){const hh=ty==='moab'?30:20;
+    let m=new MB();mast(m,-20,-16,18,.6);dish(m,-20,22,-16,3.4,RZ(-.5));add(ty,'A',1,m);
+    m=new MB();for(const s of[-1,1]){m.box(T(s*14,5.2,-19),5,4,3,C.yel,{s:.4,nt:1});m.sphere(T(s*14,8.4,-19),1.2,gY,{e:1.3},8)}add(ty,'A',2,m);
+    m=new MB();m.box(T(0,3.4,-23),30,.6,1.6,gold,{s:.9,e:.3,nt:1});m.box(T(0,3.4,23),30,.6,1.6,gold,{s:.9,e:.3,nt:1});add(ty,'A',3,m);
+    m=new MB();for(const q of[[22,0,10],[22,0,17],[22,5,13.5]])m.box(T(q[0],q[1]+3.6,q[2]),6,6,6,C.olive,{s:.05},.15);add(ty,'B',1,m);
+    m=new MB();m.cyl(T(24,2.8,-14),.8,.6,24,C.steelD,{s:.7},8);dish(m,24,29,-14,3,RZ(.6));m.sphere(T(24,27,-14),1,gR,{e:1.4},8);add(ty,'B',2,m);
+    m=new MB();m.torus(T(0,hh+8,0),hh>20?16:10,.5,gB,{e:1.4,s:.5},28,6);add(ty,'B',3,m,'spin',[0,0,0],{speed:1.2})}
   /* ===== pad overhaul by total upgrade tier ===== */
-  const PADS={rifle:[56,46],sniper:[46,42],arc:[52,44],howitzer:[60,50],cryo:[46,40],depot:[66,50]};
+  const PADS={humvee:[46,40],counter:[58,48],jet:[60,48],moab:[62,54],rifle:[56,46],sniper:[46,42],arc:[52,44],howitzer:[60,50],cryo:[46,40],depot:[66,50]};
   for(const t in PADS){const w=PADS[t][0],d=PADS[t][1];
     let m=new MB();for(const sx of[-1,1])for(const sz of[-1,1])lamp(m,sx*(w/2+2),sz*(d/2+2),13);add(t,'P',2,m);
     m=new MB();for(const s of[-1,1]){m.box(T(0,10.8,s*(d/2+1.5)),w,.9,4,C.steel,{s:.85,nt:1});m.box(T(s*(w/2+1.5),10.8,0),4,.9,d,C.steel,{s:.85,nt:1})}for(const sx of[-1,1])for(const sz of[-1,1])m.box(T(sx*(w/2+1.5),7,sz*(d/2+1.5)),5,9,5,C.steelD,{s:.8});add(t,'P',4,m);
@@ -926,6 +951,41 @@ function buildModels(){
    const rad=new MB();rad.cyl(M4.id(),.6,.6,5,C.steelD,{s:.4},6);const pr=[];for(let r=0;r<=7;r+=1)pr.push([Math.max(.001,r),r*r/9]);rad.lathe(M4.chain(M4.T(0,5,0),M4.RX(.5)),pr,16,C.steel,{s:.7},true);
    const fl=new MB();fl.quad(M4.T(6,0,0),12,8,C.blue,{s:.1},true);fl.quad(M4.T(6,0,.05),4,4,C.white,{e:.3},true);
    MOD.depot={h:46,muz:[0,20,0],parts:[part(padParts(66,50)),part(b),part(rad,'spin',[14,23.8,-6],{speed:1.5}),part(fl,'sway',[-17,41,-10])]}}
+  // ---- humvee
+  {const b=new MB(),T=M4.T,RX=M4.RX;b.box(T(0,6,0),26,4.2,12.4,C.olive,{s:.15},.2);b.box(T(-3,10.4,0),12,4.6,10.4,C.olive,{s:.15},.2);b.box(T(10,8.4,0),7,2.6,11.6,C.camoD,{s:.15},.2);
+   for(const z of[-5.3,5.3])b.box(T(-3,10.8,z),8,2.4,.4,hx3('#6fa0c0'),{s:.9});
+   for(const x of[-8.5,8.5])for(const z of[-6.8,6.8]){b.cyl(M4.chain(T(x,3.5,z-1.2),RX(Math.PI/2)),3.5,3.5,2.4,C.dark,{s:.2},12);b.cyl(M4.chain(T(x,3.5,z+(z>0?1.3:-1.5)),RX(Math.PI/2)),1.8,1.8,.3,C.steel,{s:.7},8)}
+   b.box(T(-13.5,6.6,0),1.2,5,10,C.steelD,{s:.4});b.box(T(13.2,6,0),1,2,11,C.dark,{s:.3});for(const z of[-4,4])b.sphere(T(13.8,7,z),1,hx3('#ffeeaa'),{e:.9},6);
+   const g=new MB();g.cyl(M4.id(),2.5,2.5,1.6,C.dark,{s:.4},10);g.box(T(0,3,0),5,3.2,4,C.steelD,{s:.5});g.box(T(9,3.2,0),15,1.2,1.2,C.dark,{s:.6});g.box(T(15.5,3.2,0),2,2.2,2.2,C.steelD,{s:.6});g.box(T(3.6,3.4,0),.8,4.6,6,C.olive,{s:.2});
+   MOD.humvee={h:26,muz:[-3+16,14.6,0],parts:[part(padParts(46,40)),part(b,'static',[0,0,0]),part(g,'aim',[-3,13,0])]}}
+  // ---- counter tank
+  {const T=M4.T,hl=new MB();hl.prism(M4.id(),[[-18,-8],[13,-8],[18,-4],[18,4],[13,8],[-18,8]],4.5,9.5,C.camo,{s:.12},C.camoD);
+   for(const z of[-1,1]){hl.box(T(0,3.8,z*12),40,7.4,5,C.dark,{s:.2});hl.box(T(0,8,z*12),40,1.4,5.6,C.camoD,{s:.1});for(let k=0;k<7;k++)hl.cyl(M4.chain(T(-16+k*5.4,3.6,z*14.6),M4.RX(Math.PI/2)),2.6,2.6,1.2,C.steelD,{s:.3},10)}
+   hl.box(T(-19,6.5,0),2,4,11,C.steelD,{s:.3});for(let k=0;k<4;k++)hl.box(T(-14+k*3,10,6.8),2.2,1.4,1.4,C.olive,{s:.1});
+   const tu=new MB();tu.prism(M4.id(),[[-10,-7.5],[6,-7.5],[13,-3.5],[13,3.5],[6,7.5],[-10,7.5]],0,6.5,C.camo,{s:.15},C.camoD);tu.cyl(T(-3,6.5,3),2.6,2.6,1.4,C.steelD,{s:.5},10);tu.box(T(-9,3.4,0),6,5,13,C.camoD,{s:.15});tu.box(T(6,7,-4.5),3,1.4,1.6,C.dark,{s:.4});
+   const bar=new MB();bar.lathe(M4.chain(M4.RZ(-Math.PI/2)),[[2.2,0],[1.7,34]],10,C.steelD,{s:.55},false);bar.lathe(M4.chain(M4.RZ(-Math.PI/2),T(0,34,0)),[[2.6,0],[2.6,5]],10,C.dark,{s:.5},false);bar.lathe(M4.chain(M4.RZ(-Math.PI/2)),[[3.1,0],[3.1,7]],10,C.camoD,{s:.2},false);
+   MOD.counter={h:24,muz:[51,15.5,0],parts:[part(padParts(58,48)),part(hl,'static'),part(tu,'aim',[0,9.5,0]),part(bar,'aimR',[10,15.5,0])]}}
+  // ---- jet fighter
+  {const T=M4.T,RX=M4.RX,RY=M4.RY,fl=new MB(),jet=(mb,M)=>{mb.lathe(M4.chain(M,RX(-Math.PI/2)),[[0.001,-12],[1.6,-11],[2.7,-5],[2.9,2],[2.0,9],[.7,14],[0.001,16]],12,C.steel,{s:.8},false);
+     mb.prism(M4.chain(M,T(0,-.4,0)),[[-15,6],[-1.5,-5],[1.5,-5],[15,6],[15,8.5],[-15,8.5]],0,.8,C.steelD,{s:.6},C.steel);
+     mb.prism(M4.chain(M,T(0,.2,0)),[[-7,11],[0,7],[7,11],[7,13],[-7,13]],0,.5,C.steelD,{s:.6});
+     for(const s of[-1,1])mb.box(M4.chain(M,T(s*2.6,3,9),M4.RZ(-s*.35)),.5,5,5,C.camoD,{s:.5});
+     mb.sphere(M4.chain(M,T(0,2.4,-4),M4.S(1.3,1,2.4)),1.5,hx3('#5fb8e8'),{e:.5,s:.9},8);mb.sphere(M4.chain(M,T(0,0,13)),1.5,hx3('#ff8a2a'),{e:1.6},8);
+     for(const s of[-1,1])mb.box(M4.chain(M,T(s*9,-1.1,2)),.8,.8,6,C.red,{s:.4})};
+   jet(fl,T(40,0,0));jet(fl,M4.chain(RY(Math.PI),T(40,0,0)));
+   const b=new MB();b.box(T(-20,6,-12),16,10,10,C.steel,{s:.35},.1);b.box(T(-20,11.3,-12),17,1.2,11,C.steelD,{s:.4});b.box(T(-20,5,-6.6),9,7,.4,C.dark,{s:.3});
+   for(let k=0;k<4;k++)b.box(T(-18+k*8,3.1,10),4,.3,1.2,C.yel,{e:.3});b.cyl(T(18,2.8,-18),.5,.5,16,C.steelD,{s:.5},6);b.sphere(T(18,19.4,-18),1,hx3('#ff5a3a'),{e:1.3},8);
+   const rad=new MB();rad.cyl(M4.id(),.6,.6,4,C.steelD,{s:.4},6);const pr=[];for(let r=0;r<=6;r++)pr.push([Math.max(.001,r),r*r/8]);rad.lathe(M4.chain(T(0,4,0),RX(.5)),pr,14,C.steel,{s:.7},true);
+   MOD.jet={h:52,muz:[0,20,0],parts:[part(padParts(60,48)),part(b),part(rad,'spin',[-20,12,-12],{speed:2}),part(fl,'spin',[0,52,0],{speed:1.25})]}}
+  // ---- MOAB center
+  {const T=M4.T,b=new MB();b.lathe(T(0,2.8,0),[[0.001,0],[19,0],[19,4],[15,7],[0.001,7]],24,C.conD,{s:.1},false,.1);
+   b.torus(T(0,7,0),15.5,1.4,C.yel,{s:.4},24,6);for(let k=0;k<12;k++){const a=k/12*6.283;b.box(M4.chain(T(Math.cos(a)*18,6,Math.sin(a)*18),M4.RY(-a)),1.2,2.4,6,k%2?C.dark:C.yel,{s:.3})}
+   b.box(T(-28,6,-14),14,10,12,C.steel,{s:.3},.1);b.box(T(-28,11.4,-14),15,1.2,13,C.steelD,{s:.4});for(const z of[-1,1])b.box(T(26,4,z*16),8,4,5,C.olive,{s:.05},.15);
+   const ms=new MB();ms.lathe(T(0,0,0),[[0.001,0],[4.8,0],[4.8,26],[3.6,34],[1.2,41],[0.001,44]],16,C.white,{s:.4},false);
+   for(let k=0;k<3;k++)ms.torus(T(0,7+k*8,0),4.85,.55,k===1?C.yel:C.red,{s:.4},16,5);
+   for(let k=0;k<4;k++){const a=k*1.5708+.78;ms.box(M4.chain(M4.RY(a),T(5.5,5,0),M4.RZ(.2)),5,8,.6,C.red,{s:.4})}
+   const rad=new MB();rad.cyl(M4.id(),.6,.6,5,C.steelD,{s:.4},6);const pr=[];for(let r=0;r<=8;r++)pr.push([Math.max(.001,r),r*r/10]);rad.lathe(M4.chain(T(0,5,0),M4.RX(.5)),pr,16,C.steel,{s:.7},true);
+   MOD.moab={h:60,muz:[0,52,0],parts:[part(padParts(62,54)),part(b),part(ms,'static',[0,7,0]),part(rad,'spin',[-28,12,-14],{speed:1.6})]}}
   // ---- generic extra meshes
   {const m=new MB();m.sphere(M4.id(),1,[1,1,1],{s:.9},14);MOD.sphereMesh=upload(m)}
   {const m=new MB();m.cyl(M4.id(),1,1,1,[1,1,1],{s:.3},8);MOD.cylMesh=upload(m)}
@@ -1311,11 +1371,11 @@ function ambientFx(tm){
 function emitParticles(sc,tm){
   /* selection / ranges / buffs (additive flat) */
   if(G.sel){const t=G.sel,y=HFN(t.x,t.y)||0,rr=t.type==='depot'?t.s.aura:effRange(t);
-    if(t.type==='sniper')ringFlat(t.x,t.y,Math.min(rr,560),1.4,1,1,1,.28,1,0);else{flatQ(true,t.x,y+1.1,t.y,rr,rr,'glow',1,1,1,.05);ringFlat(t.x,t.y,rr,1.8,1,1,1,.55)}
+    if(t.s.range>=9000)ringFlat(t.x,t.y,Math.min(rr,560),1.4,1,1,1,.28,1,0);else{flatQ(true,t.x,y+1.1,t.y,rr,rr,'glow',1,1,1,.05);ringFlat(t.x,t.y,rr,1.8,1,1,1,.55)}
     ringFlat(t.x,t.y,30,2.4,1,.8,.2,.95,2,tm*6)}
   for(const t of G.towers)if(t.buffR>0)ringFlat(t.x,t.y,30,2,.45,1,.6,.8);
   if(G.build&&G.hover&&inField(G.hover)){const h=G.hover,ok=validSpot(h.x,h.y)&&G.cash>=cost(TD[G.build].cost),rr=G.build==='depot'?TD.depot.base.aura:TD[G.build].base.range,c=ok?[.4,1,.5]:[1,.3,.25];
-    if(G.build!=='sniper'){flatQ(true,h.x,(HFN(h.x,h.y)||0)+1.1,h.y,rr,rr,'glow',c[0],c[1],c[2],.07);ringFlat(h.x,h.y,rr,1.8,c[0],c[1],c[2],.7)}}
+    if(rr<9000){flatQ(true,h.x,(HFN(h.x,h.y)||0)+1.1,h.y,rr,rr,'glow',c[0],c[1],c[2],.07);ringFlat(h.x,h.y,rr,1.8,c[0],c[1],c[2],.7)}}
   /* tower effects */
   for(const t of G.towers){const y0=HFN(t.x,t.y)||0,mod=MOD[t.type];
     if(!t.built){const bt=t.bt;
@@ -1398,7 +1458,7 @@ function refreshBuild(){
     const D=TD[type],b=document.createElement('button');b.className='bb';b.dataset.type=type;b.title=D.name+' — '+D.desc;
     if(!icons[type])icons[type]=iconCanvas(type);
     const ic=document.createElement('canvas');ic.width=192;ic.height=144;ic.getContext('2d').drawImage(icons[type],0,0);
-    const k=document.createElement('span');k.className='key';k.textContent=String(i+1);
+    const k=document.createElement('span');k.className='key';k.textContent=String((i+1)%10);
     const n=document.createElement('span');n.className='nm';n.textContent=D.name;
     const co=document.createElement('span');co.className='cost';co.textContent='$'+cost(D.cost);
     b.append(k,ic,n,co);buildEl.appendChild(b)});
@@ -1412,12 +1472,15 @@ function statLine(t){const s=t.s;
    case'sniper':return[['Damage',s.dmg],['Rate',(1/s.cd).toFixed(1)+'/s'],['Range','Global'],['Type','Armor-piercing']];
    case'arc':return[['Damage',s.dmg],['Rate',(1/s.cd).toFixed(1)+'/s'],['Range',Math.round(s.range)],['Chain',s.chain+(s.stun?' +stun':'')]];
    case'howitzer':return[['Damage',s.dmg],['Rate',(1/s.cd).toFixed(1)+'/s'],['Range',Math.round(s.range)],['Blast',s.blast]];
+   case'humvee':return[['Damage',s.dmg],['Rate',(1/s.cd).toFixed(1)+'/s'],['Range',Math.round(s.range)],['Pierce',s.pierce+(s.ap?' AP':'')]];
+   case'counter':return[['Damage',s.dmg],['Rate',(1/s.cd).toFixed(1)+'/s'],['Range',Math.round(s.range)],['Type','Armor-piercing']];
+   case'jet':case'moab':return[['Damage',s.dmg],['Rate',(1/s.cd).toFixed(1)+'/s'],['Range',s.range>=9000?'Global':Math.round(s.range)],['Blast',s.blast]];
    case'cryo':return[['Slow',Math.round(s.slow*100)+'%'],['Pulse',s.cd.toFixed(1)+'s'],['Range',Math.round(s.range)],['Dmg',s.dmg+(s.freeze?' +freeze':'')]];
    default:return[['Income','+$'+s.income+'/rd'],['Buff',s.buff?'+'+Math.round(s.buff*100)+'% rate':'none'],['Aura',s.aura],['Range buff',s.brange?'+'+Math.round(s.brange*100)+'%':'none']]}}
 function infoHTML(t){
   const D=TD[t.type];let h='<h3>'+D.name.toUpperCase()+'</h3>';
   h+=statLine(t).map(r=>'<div class="st"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>').join('');
-  if(t.type!=='depot'&&t.type!=='cryo'&&t.type!=='sniper'||t.type==='sniper')h+='<button class="up" data-act="mode" style="margin-top:8px;text-align:center">Target: '+modeLabel(t.mode)+' &#9656;</button>';
+  if(t.type!=='depot'&&t.type!=='cryo')h+='<button class="up" data-act="mode" style="margin-top:8px;text-align:center">Target: '+modeLabel(t.mode)+' &#9656;</button>';
   for(const p of['A','B']){const pi=p==='A'?0:1,lv=t.lvl[pi],n=D[p][lv];
     const pips='<span class="pips">'+'&#9679;'.repeat(lv)+'&#9675;'.repeat(3-lv)+'</span>';
     if(!n)h+='<div class="up dis" style="border:2px solid #4a3a1a;padding:6px 8px;margin-top:6px;opacity:.6;font-size:12px">PATH '+p+' '+pips+' &mdash; MAXED</div>';
@@ -1467,7 +1530,7 @@ cv.addEventListener('pointermove',e=>{
     if(G&&!menuOpen&&G.build){G.hover=toWorld(e);return}
     if(t.moved&&!TG.multi){const k=CAMB.dist*CAMS.zoom*.0017,c=Math.cos(CAMS.yaw),s=Math.sin(CAMS.yaw);CAMS.ox-=(c*dx+s*dy)*k;CAMS.oz-=(-s*dx+c*dy)*k;updateCamera()}
     return}
-  if(camDrag){const dx=e.clientX-camDrag.x,dy=e.clientY-camDrag.y;camDrag.x=e.clientX;camDrag.y=e.clientY;if(Math.abs(e.clientX-camDrag.sx)+Math.abs(e.clientY-camDrag.sy)>4)camDrag.moved=true;
+  if(camDrag){const dx=e.clientX-camDrag.x,dy=e.clientY-camDrag.y;camDrag.x=e.clientX;camDrag.y=e.clientY;if(Math.abs(e.clientX-camDrag.sx)+Math.abs(e.clientY-camDrag.sy)>6)camDrag.moved=true;if(camDrag.b===0&&!camDrag.moved)return;cv.style.cursor='grabbing';
   if(camDrag.b===2){CAMS.yaw-=dx*.006;CAMS.pitch+=dy*.004}else{const k=CAMB.dist*CAMS.zoom*.0017,c=Math.cos(CAMS.yaw),s=Math.sin(CAMS.yaw);CAMS.ox-=(c*dx+s*dy)*k;CAMS.oz-=(-s*dx+c*dy)*k}updateCamera();return}
   if(G)G.hover=toWorld(e)});
 cv.addEventListener('pointerup',e=>{
@@ -1478,7 +1541,9 @@ cv.addEventListener('pointerup',e=>{
         else if(tap)selectAt(p,48)}
       TG.multi=false;TG.moved=false;TG.pd=0}
     return}
-  if(camDrag&&e.button===camDrag.b){setTimeout(()=>{camDrag=null},0)}});
+  if(camDrag&&e.button===camDrag.b){cv.style.cursor='';const cd=camDrag;
+    if(cd.b===0&&!cd.moved&&G&&!menuOpen){const p=toWorld(e);G.hover=p;if(G.build){const t=placeTower(G.build,p.x,p.y);if(t&&!cd.shift)G.build=null}else selectAt(p)}
+    setTimeout(()=>{camDrag=null},0)}});
 cv.addEventListener('pointercancel',e=>{TP.delete(e.pointerId);if(!TP.size){TG.multi=false;TG.moved=false;TG.pd=0}});
 cv.addEventListener('wheel',e=>{e.preventDefault();CAMS.zoom*=e.deltaY>0?1.08:.925;updateCamera()},{passive:false});
 cv.addEventListener('pointerdown',e=>{
@@ -1486,16 +1551,16 @@ cv.addEventListener('pointerdown',e=>{
     if(TP.size>=2){const q=tPair();TG.pd=q.d;TG.pmx=q.mx;TG.pmy=q.my;TG.multi=true}else if(G&&!menuOpen)G.hover=toWorld(e);return}
   if(e.button===2||e.button===1){e.preventDefault();camDrag={b:e.button,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false};try{cv.setPointerCapture(e.pointerId)}catch(_){}return}
   if(!G||menuOpen)return;ac();const p=toWorld(e);G.hover=p;
-  if(G.build){const t=placeTower(G.build,p.x,p.y);if(t&&!e.shiftKey)G.build=null;return}
-  selectAt(p)});
+  if(e.button===0){camDrag={b:0,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false,shift:e.shiftKey};try{cv.setPointerCapture(e.pointerId)}catch(_){}}});
 cv.addEventListener('contextmenu',e=>{e.preventDefault();if(G&&!(camDrag&&camDrag.moved)){G.build=null;G.sel=null}});
 window.addEventListener('keydown',e=>{
   if(menuOpen)return;const k=e.key.toLowerCase();
   if(k==='arrowleft'){CAMS.yaw+=.12;updateCamera();e.preventDefault();return}if(k==='arrowright'){CAMS.yaw-=.12;updateCamera();e.preventDefault();return}
   if(k==='arrowup'){CAMS.pitch+=.05;updateCamera();e.preventDefault();return}if(k==='arrowdown'){CAMS.pitch-=.05;updateCamera();e.preventDefault();return}
+  {const st=CAMB.dist*CAMS.zoom*.06,c=Math.cos(CAMS.yaw),s=Math.sin(CAMS.yaw);let dx=0,dz=0;if(k==='a')dx=-1;else if(k==='d')dx=1;else if(k==='w')dz=-1;else if(k==='s')dz=1;if((dx||dz)&&!(G&&G.sel)){CAMS.ox+=(c*dx-s*dz)*st;CAMS.oz+=(s*dx+c*dz)*st;updateCamera();return}}
   if(k==='='||k==='+'){CAMS.zoom*=.92;updateCamera();return}if(k==='-'){CAMS.zoom*=1.08;updateCamera();return}if(k==='r'){camReset();return}
   if(!G)return;
-  if(k>='1'&&k<='6'){const t=TORDER[+k-1];G.build=G.build===t?null:t;G.sel=null}
+  if(/^[0-9]$/.test(k)&&TORDER[(+k+9)%10]){const t=TORDER[(+k+9)%10];G.build=G.build===t?null:t;G.sel=null}
   else if(k==='escape'){G.build=null;G.sel=null}
   else if(k===' '){e.preventDefault();startRound()}
   else if(k==='f'){speedBtn.onclick()}
@@ -1513,7 +1578,7 @@ function mapPreview(i){const m=MAPS[i],c=document.createElement('canvas');c.widt
   const st=(w,col)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();m.pts.forEach((p,n)=>{const s=flat(p[0],p[1]);n?g.lineTo(s[0]*k,s[1]*k):g.moveTo(s[0]*k,s[1]*k)});g.stroke()};st(8,T.edge);st(5.5,T.path);return c}
 function showMenu(){
   menuOpen=true;const o=$('overlay');o.style.display='flex';
-  o.innerHTML='<div class="panel"><h1>&#9733; IRON SKIES &#9733;</h1><p class="sub">Commander, an enemy armor column is inbound. Hold the line.</p><div class="lab">SELECT THEATER</div><div class="maps" id="mMaps"></div><div class="lab">DIFFICULTY</div><div class="row2" id="mDiff"></div><button class="big" id="mGo">Deploy</button><p class="small">1-6 build &middot; right-drag rotate &middot; wheel zoom &middot; R reset view &middot; Space start &middot; F speed &middot; P pause &middot; Q/W upgrade &middot; T target &middot; X sell</p></div>';
+  o.innerHTML='<div class="panel"><h1>&#9733; IRON SKIES &#9733;</h1><p class="sub">Commander, an enemy armor column is inbound. Hold the line.</p><div class="lab">SELECT THEATER</div><div class="maps" id="mMaps"></div><div class="lab">DIFFICULTY</div><div class="row2" id="mDiff"></div><button class="big" id="mGo">Deploy</button><p class="small">1-0 build &middot; drag or WASD to pan &middot; right-drag rotate &middot; wheel zoom &middot; R reset view &middot; Space start &middot; F speed &middot; P pause &middot; Q/W upgrade &middot; T target &middot; X sell</p></div>';
   const mm=$('mMaps');MAPS.forEach((m,i)=>{const b=document.createElement('button');b.className='mc'+(menuSel.map===i?' sel':'');b.appendChild(mapPreview(i));const s=document.createElement('div');s.textContent=m.name;b.appendChild(s);const best=getBest(m.name);if(best){const d=document.createElement('div');d.style.cssText='color:#9fe870;font-size:10px';d.textContent='Best: round '+best;b.appendChild(d)}b.onclick=()=>{menuSel.map=i;[...mm.children].forEach((x,k)=>x.classList.toggle('sel',k===i))};mm.appendChild(b)});
   const dd=$('mDiff');DIFFS.forEach((d,i)=>{const b=document.createElement('button');b.className='dc'+(menuSel.diff===i?' sel':'');b.innerHTML=d.name+'<br><small style="font-weight:normal;text-transform:none;letter-spacing:0">'+d.lives+' lives, $'+d.cash+'</small>';b.onclick=()=>{menuSel.diff=i;[...dd.children].forEach((x,k)=>x.classList.toggle('sel',k===i))};dd.appendChild(b)});
   $('mGo').onclick=()=>{ac();newGame(menuSel.map,menuSel.diff)};
