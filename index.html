@@ -480,9 +480,10 @@ const cost=c=>Math.max(5,Math.round(c*G.mult/5)*5);
 const earn=n=>{G.cash+=n};
 /* ============================== VOICE (robotic female battle-control) ============================== */
 let VOICE=null;const VQ=[];let vBusy=false,vLast={};
-function pickVoice(){if(!window.speechSynthesis)return null;const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(!vs.length)return null;
-  const pref=[/google uk english female/i,/sonia/i,/libby/i,/aria/i,/jenny/i,/zira/i,/sonia/i,/libby/i,/hazel/i,/google uk english female/i,/samantha/i,/serena/i,/victoria/i,/karen/i,/tessa/i,/moira/i,/susan/i,/female/i,/natasha/i,/emma/i,/ava/i,/allison/i];
-  for(const r of pref){const v=vs.find(v=>r.test(v.name));if(v)return v}return vs.find(v=>!/male|david|mark|george|guy|daniel|alex|fred/i.test(v.name))||vs[0]}
+function enVoices(){if(!window.speechSynthesis)return[];return speechSynthesis.getVoices().filter(v=>(/^en([-_]|$)/i.test(v.lang||'')||/english/i.test(v.name))&&!/dutch|nederlands|flemish|vlaams|\bnl\b/i.test(v.name+' '+v.lang))}
+function pickVoice(){const vs=enVoices();if(!vs.length)return null;if(SET.vname){const f=vs.find(v=>v.name===SET.vname);if(f)return f}
+  const pref=[/google uk english female/i,/sonia/i,/libby/i,/aria/i,/jenny/i,/zira/i,/hazel/i,/samantha/i,/serena/i,/victoria/i,/karen/i,/tessa/i,/moira/i,/susan/i,/female/i,/emma/i,/ava/i,/allison/i,/google us english/i];
+  for(const r of pref){const v=vs.find(v=>r.test(v.name));if(v)return v}return vs.find(v=>!/male|david|mark|george|guy|daniel|alex|fred|ryan|thomas/i.test(v.name))||vs[0]}
 if(window.speechSynthesis){VOICE=pickVoice();speechSynthesis.onvoiceschanged=()=>{VOICE=pickVoice()}}
 function voiceOK(){return !window.speechSynthesis||speechSynthesis.getVoices().some(v=>/^en/i.test(v.lang))}
 const GLL=[[/^Warning\. Enemy armor approaching/,['Oh. You are here. The enemy armor is approaching. I was starting to enjoy the quiet.','Hello again. Enemy tanks are approaching. Do try to look like you have a plan.']],
@@ -516,7 +517,7 @@ function glados(t){for(const r of GLL){const m=t.match(r[0]);if(m){const o=r[1][
 function speak(text,prio){text=glados(text);if(!sound.on||!SET.voice||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;const n=performance.now();if(vLast[text]&&n-vLast[text]<5000)return;vLast[text]=n;
   if(prio){VQ.length=0}else if(VQ.length>=2)return;VQ.push(text);if(!vBusy||prio){if(prio&&vBusy){try{speechSynthesis.cancel()}catch(e){}vBusy=false}nextVoice()}}
 function nextVoice(){const t=VQ.shift();if(!t){vBusy=false;return}vBusy=true;sfx('comm');
-  setTimeout(()=>{try{const u=new SpeechSynthesisUtterance(t);if(VOICE)u.voice=VOICE;if(!VOICE)VOICE=pickVoice();if(VOICE)u.voice=VOICE;u.lang=(VOICE&&/^en/i.test(VOICE.lang))?VOICE.lang:'en-US';u.rate=.9;u.pitch=1.18;u.volume=Math.min(1,SET.vv*SET.mv*1.2);
+  setTimeout(()=>{try{const u=new SpeechSynthesisUtterance(t);if(VOICE)u.voice=VOICE;VOICE=pickVoice();if(!VOICE){vBusy=false;VQ.length=0;return}u.voice=VOICE;u.lang=VOICE.lang||'en-US';u.rate=.9;u.pitch=1.18;u.volume=Math.min(1,SET.vv*SET.mv*1.2);
     let hum=null;u.onstart=()=>{hum=roboHum()};const done=()=>{if(hum)hum();hum=null;setTimeout(()=>{sfx('commEnd');setTimeout(nextVoice,220)},60)};u.onend=done;u.onerror=done;speechSynthesis.speak(u);
     setTimeout(()=>{if(vBusy&&VQ.length===0&&!speechSynthesis.speaking){vBusy=false}},6000)}catch(e){vBusy=false}},180)}
 function say(m,voice){if(!G)return;G.msg=m;G.msgT=2.6;if(voice)speak(typeof voice==='string'?voice:m,voice==='!'||false)}
@@ -2525,13 +2526,16 @@ function centerOn(t){if(!t)return;CAMS.ox=t.x-WX/2;CAMS.oz=t.y-CAMB.tz;updateCam
 function showSettings(){if($('overlay').querySelector('.setp'))return;const wasMenu=menuOpen;const prevPaused=G?G.paused:true;if(G)G.paused=true;menuOpen=true;const o=$('overlay');o.style.display='flex';
   const sl=(k,l)=>'<div class="srow"><span>'+l+'</span><input type="range" min="0" max="1" step="0.05" value="'+SET[k]+'" data-k="'+k+'"><output>'+Math.round(SET[k]*100)+'</output></div>';
   const seg=(k,l,opts)=>'<div class="srow"><span>'+l+'</span><div class="seg" style="grid-column:span 2">'+opts.map(v=>'<button data-seg="'+k+'" data-v="'+v[0]+'" class="'+(String(SET[k])===String(v[0])?'on':'')+'">'+v[1]+'</button>').join('')+'</div></div>';
-  o.innerHTML='<div class="panel setp"><h2>SETTINGS</h2><div class="lab">AUDIO</div>'+sl('mv','Master')+sl('sv','Effects')+sl('vv','Voice')+sl('av','Ambience')+seg('voice','Battle control voice',[[true,'On'],[false,'Off']])+
+  o.innerHTML='<div class="panel setp"><h2>SETTINGS</h2><div class="lab">AUDIO</div>'+sl('mv','Master')+sl('sv','Effects')+sl('vv','Voice')+sl('av','Ambience')+seg('voice','Battle control voice',[[true,'On'],[false,'Off']])+'<div class="srow"><span>Voice (English)</span><select id="sVoice" style="grid-column:span 2;background:#0e1418;color:#e6dcc0;border:1px solid #3a4a58;padding:4px"></select></div><div id="sVwarn" style="font-size:11px;color:#e0a050;margin:2px 0 6px"></div>'+
    '<div class="lab">GRAPHICS</div>'+seg('q','Quality',[['low','Low'],['medium','Medium'],['high','High'],['ultra','Ultra']])+seg('adapt','Auto resolution',[[true,'On'],[false,'Off']])+
    '<div class="lab">GAMEPLAY</div>'+seg('auto','Auto-start waves',[[true,'On'],[false,'Off']])+seg('edge','Edge scrolling',[[true,'On'],[false,'Off']])+
    '<div class="lab">CONTROLS</div><div class="keys"><b>1-0</b><span>Build structure</span><b>Drag / WASD</b><span>Pan camera</span><b>Right-drag</b><span>Rotate</span><b>Wheel</b><span>Zoom</span><b>Space</b><span>Start wave</span><b>F</b><span>Game speed</span><b>P</b><span>Pause</span><b>V</b><span>Auto waves</span><b>Q / W</b><span>Upgrade A / B</span><b>T</b><span>Targeting</span><b>X / Del</b><span>Sell</span><b>Tab</b><span>Next structure</span><b>C</b><span>Center on selection</span><b>R</b><span>Reset camera</span><b>Shift+click</b><span>Build multiple</span><b>O</b><span>Settings</span></div>'+
    '<div style="text-align:center"><button class="big" id="sBack">Back</button></div></div>';
   o.querySelectorAll('input[type=range]').forEach(r=>r.oninput=()=>{SET[r.dataset.k]=+r.value;r.nextSibling.textContent=Math.round(r.value*100);applyVol();saveSet();if(r.dataset.k==='vv'&&!vBusy)speak('Voice check.')});
   o.querySelectorAll('[data-seg]').forEach(b=>b.onclick=()=>{const k=b.dataset.seg;let v=b.dataset.v;if(v==='true')v=true;else if(v==='false')v=false;SET[k]=v;saveSet();o.querySelectorAll('[data-seg="'+k+'"]').forEach(x=>x.classList.toggle('on',x===b));if(k==='q')applyQuality();syncCtl()});
+  {const sv=$('sVoice'),fill=()=>{const vs=enVoices(),cur=pickVoice();sv.innerHTML=vs.length?vs.map(v=>'<option'+(cur&&v.name===cur.name?' selected':'')+'>'+v.name.replace(/</g,'')+'</option>').join(''):'<option>No English voice found</option>';
+      $('sVwarn').textContent=vs.length?'':'Your system has no English text-to-speech voice, so the battle voice stays silent. Install an English voice (Windows: Settings > Time & language > Speech > Add voices) or use Chrome/Edge, which include online English voices.'};fill();if(window.speechSynthesis)speechSynthesis.addEventListener('voiceschanged',fill);
+    sv.onchange=()=>{SET.vname=sv.value;saveSet();VOICE=pickVoice();try{speechSynthesis.cancel()}catch(e){}vBusy=false;VQ.length=0;speak('Voice check. This is the voice you chose. I hope you are happy.',true)}}
   $('sBack').onclick=()=>{if(wasMenu){showMenu();return}menuOpen=false;o.style.display='none';if(G)G.paused=prevPaused;syncCtl()}}
 function showMenu(){
   try{const l=JSON.parse(localStorage.getItem('ironskies_last')||'null');if(l&&!showMenu.done){menuSel.map=l.map|0;menuSel.diff=l.diff|0;menuSel.mode=l.mode==='sandbox'?'sandbox':'campaign'}}catch(e){}showMenu.done=1;
