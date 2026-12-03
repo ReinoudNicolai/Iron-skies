@@ -323,8 +323,19 @@ const BT={
  white:{col:'#f4f7ff',spd:1.7,r:10,ch:['pink','pink'],imm:['cold']},
  lead:{col:'#8fa0b3',spd:0.9,r:11,ch:['black','black'],imm:['sharp']},
  zep:{col:'#6d7a64',spd:0.75,r:24,hp:60,big:true,bounty:30,ch:['black','black','black','black']},
- dread:{col:'#5a2323',spd:0.55,r:36,hp:400,big:true,bounty:150,ch:['zep','zep','zep']}
+ dread:{col:'#5a2323',spd:0.55,r:36,hp:400,big:true,bounty:150,ch:['zep','zep','zep']},
+ /* Generals-roster armor (hp units with unique models) */
+ scorpion:{gen:1,nm:'Scorpion',col:'#b0894c',spd:1.45,r:12,hp:4,bounty:12,sc:1.0,ch:[]},
+ gattling:{gen:1,nm:'Gattling Tank',col:'#c0604a',spd:1.2,r:13,hp:6,bounty:16,sc:1.0,ch:['blue']},
+ marauder:{gen:1,nm:'Marauder',col:'#8c6a3e',spd:1.05,r:15,hp:10,bounty:20,sc:1.1,ch:['green','green']},
+ dragon:{gen:1,nm:'Dragon Tank',col:'#a8482a',spd:1.0,r:14,hp:9,bounty:20,sc:1.05,imm:['cold'],ch:['yellow']},
+ battlemaster:{gen:1,nm:'Battlemaster',col:'#5e7a48',spd:0.9,r:17,hp:14,bounty:26,sc:1.15,ch:['green','green']},
+ scud:{gen:1,nm:'Scud Launcher',col:'#a49468',spd:0.85,r:18,hp:12,bounty:28,sc:1.0,ch:['pink','pink']},
+ paladin:{gen:1,nm:'Paladin',col:'#6f7e8e',spd:0.8,r:19,hp:22,bounty:40,sc:1.25,imm:['explosive'],ch:['black']},
+ overlord:{gen:1,nm:'Overlord',col:'#4e6b3a',spd:0.6,r:26,hp:90,big:true,bounty:80,sc:1.7,ch:['battlemaster','gattling']},
+ nukecannon:{gen:1,nm:'Nuke Cannon',col:'#6a7a58',spd:0.55,r:25,hp:70,big:true,bounty:90,sc:1.45,ch:['dragon','dragon']}
 };
+for(const k in BT){const T=BT[k];if(T.gen){T.bh=Math.round(15*T.sc+20);T.bw=Math.round(30+T.sc*14)}}
 const RB={};
 function rbeType(t){if(RB[t]!=null)return RB[t];const T=BT[t];let n=T.hp||1;for(const c of T.ch)n+=rbeType(c);return RB[t]=n}
 function rbeNow(b){const T=BT[b.type];if(!T.hp)return rbeType(b.type);let n=b.hp;for(const c of T.ch)n+=rbeType(c);return n}
@@ -342,12 +353,21 @@ function roundDef(r){
   if(r>=20)add('black',(2+0.9*(r-19))*k,0.6);
   if(r>=22)add('white',(2+0.9*(r-21))*k,0.6);
   if(r>=25)add('lead',(2+0.7*(r-24))*k,0.9);
+  if(r>=6&&r<=22)add('scorpion',2+0.7*(r-5),0.7);
+  if(r>=9&&r<=28)add('gattling',2+0.5*(r-8),0.7);
+  if(r>=12&&r<=34)add('marauder',2+0.45*(r-11),0.8);
+  if(r>=16)add('dragon',(2+0.4*(r-15))*k,0.8);
+  if(r>=18)add('battlemaster',(2+0.4*(r-17))*k,0.9);
+  if(r>=22)add('scud',(1+0.3*(r-21))*k,1.0);
+  if(r>=26)add('paladin',(1+0.3*(r-25))*k,1.2);
   const ev=[];let t0=0;
   for(const g of groups){for(let i=0;i<g.n;i++)ev.push({t:t0+i*g.gap,type:g.type});t0+=g.n*g.gap*0.6}
   let zn=0;
   if(r===15)zn=1;else if(r===20||r===25)zn=2;else if(r===30||r===35)zn=3;else if(r===40)zn=2;else if(r>40&&r%5===0)zn=Math.floor((r-30)/5);
   for(let i=0;i<zn;i++)ev.push({t:t0+2+i*1.6,type:'zep'});
   if(r>=40&&r%10===0)ev.push({t:t0+8,type:'dread'});
+  if(r>=28&&(r-28)%5===0){const n=1+Math.floor((r-28)/10);for(let i=0;i<n;i++)ev.push({t:t0+4+i*2.2,type:'overlord'})}
+  if(r>=36&&r%6===0){const n=1+Math.floor((r-36)/12);for(let i=0;i<n;i++)ev.push({t:t0+6+i*2.5,type:'nukecannon'})}
   ev.sort((a,b)=>a.t-b.t);return ev}
 
 /* ============================== TOWERS ============================== */
@@ -630,7 +650,7 @@ function tick(dt){
   G.t+=dt;if(G.msgT>0)G.msgT-=dt;
   for(const t of G.towers){t.buffR=0;t.buffRange=0}
   for(const d of G.towers)if(d.built&&d.type==='depot'&&d.s.buff>0)for(const t of G.towers)if(t.built&&t.type!=='depot'&&dist(d,t)<=d.s.aura){t.buffR=Math.max(t.buffR,d.s.buff);t.buffRange=Math.max(t.buffRange,d.s.brange)}
-  if(G.active){G.spawnT+=dt;while(G.evI<G.ev.length&&G.ev[G.evI].t<=G.spawnT){const ty=G.ev[G.evI].type;G.bal.push(newBal(ty,0));G.evI++;if(BT[ty].big&&!G.heavyWarn){G.heavyWarn=true;say(ty==='dread'?'Apocalypse tank detected':'Heavy armor detected',ty==='dread'?'Warning. Super heavy armor detected.':'Warning. Heavy armor detected.')}}}
+  if(G.active){G.spawnT+=dt;while(G.evI<G.ev.length&&G.ev[G.evI].t<=G.spawnT){const ty=G.ev[G.evI].type;G.bal.push(newBal(ty,0));G.evI++;if(BT[ty].gen){const sn=G.seen||(G.seen={});if(!sn[ty]){sn[ty]=1;say(BT[ty].nm+' detected',BT[ty].nm+' detected.')}}else if(BT[ty].big&&!G.heavyWarn){G.heavyWarn=true;say(ty==='dread'?'Apocalypse tank detected':'Heavy armor detected',ty==='dread'?'Warning. Super heavy armor detected.':'Warning. Heavy armor detected.')}}}
   if(!G.active&&!G.over&&SET.auto&&G.round>0&&!menuOpen){G.autoT=(G.autoT===undefined?3:G.autoT)-dt;if(G.autoT<=0){G.autoT=3;startRound()}}
   if(G.shake>0)G.shake=Math.max(0,G.shake-dt*1.6);
   G.flyT=(G.flyT===undefined?14:G.flyT)-dt;if(G.flyT<=0){G.flyT=22+Math.random()*26;spawnFly()}if(G.fly)for(const f of G.fly)f.t+=dt;if(G.fly)G.fly=G.fly.filter(f=>f.t<f.T);
@@ -956,15 +976,85 @@ function genTank(P){
     if(P.dome){tur.sphere(T(-1*ts,3.2,0),2.2,[.75,.8,.85],{s:.8},14);tur.torus(T(-1*ts,3.2,0),2.2,.18,[1,.3,.2],{e:.9},16,5)}
   }
   return{hull,tur,tx,ty}}
+const GENP={
+ scorpion:{kind:'med',len:22,wid:10.5,bar:1,bl:13,ts:.88},
+ gattling:{kind:'med',len:22,wid:11,bar:0,bl:0,ts:.95},
+ marauder:{kind:'med',len:24,wid:12,bar:1,bl:12,ts:.98},
+ dragon:{kind:'med',len:23,wid:11,bar:0,bl:0,ts:.95},
+ battlemaster:{kind:'med',len:25,wid:12,bar:1,bl:16,ts:1.05},
+ scud:{kind:'med',len:30,wid:12,bar:0,bl:0,ts:1},
+ paladin:{kind:'heavy',len:27,wid:13,heavy:1,skirt:1,bar:1,bl:17,ts:1.1},
+ overlord:{kind:'heavy',len:32,wid:16,heavy:1,skirt:1,bar:2,bl:18,ts:1.3},
+ nukecannon:{kind:'heavy',len:36,wid:13,heavy:1,skirt:1,bar:1,bl:24,ts:1.2}
+};
+function genGen(k){
+  const P=GENP[k],g=genTank(P),h=g.hull,t=g.tur,T=M4.T,C=M4.chain,L=P.len,Wd=P.wid,ts=P.ts,
+    mt={s:.5,e:-1},tm={s:.4},dk=[.15,.155,.165],sg=[.34,.35,.37],W=[1,1,1],Wl=[1.1,1.1,1.1],wd=[.74,.74,.74],
+    rust=[.55,.42,.28],RZ=M4.RZ,RX=M4.RX,PI=Math.PI;
+  const barrel=(x,y,z,pts,seg,col)=>t.lathe(C(T(x,y,z),RZ(-PI/2)),pts,seg||12,col||dk,mt);
+  if(k==='scorpion'){
+    h.cyl(C(T(-L/2-1.6,7.4,-1),RX(PI/2)),2.2,2.2,2,[.1,.1,.11],mt,14);
+    for(const s of[-1,1]){h.box(T(2,7.6,s*(Wd/2+.5)),8,2.6,.5,rust,{s:.3});h.box(T(-5,7.4,s*(Wd/2+.5)),4,1.6,.5,[.4,.3,.2],{s:.3})}
+    t.box(T(3,3.9,0),3,.6,5.2,rust,{s:.3});t.box(T(-5.5,2.4,-3.6),2,2.4,1.4,[.4,.45,.3],tm);
+    t.cyl(T(-4.2,3.4,3),.2,.2,6,dk,mt,5)}
+  else if(k==='gattling'){
+    for(let i=0;i<6;i++){const a=i/6*PI*2;barrel(7.2,1.9+Math.sin(a)*1.25,Math.cos(a)*1.25,[[.42,0],[.42,12],[.58,12],[.58,13]],8)}
+    barrel(7,1.9,0,[[1,0],[1.9,.4],[1.9,3.2],[1.55,3.6],[1.55,5]],14,sg);
+    t.torus(C(T(14.5,1.9,0),RZ(-PI/2)),1.8,.28,sg,mt,16,5);
+    t.box(T(-4.5,1.8,3.8),3.6,2.6,2,wd,tm);t.box(T(-4.5,1.8,-3.8),3.6,2.6,2,wd,tm);
+    for(const s of[-1,1])h.box(T(0,7.4,s*(Wd/2+.6)),L*.5,.5,1.1,[.75,.25,.2],tm)}
+  else if(k==='dragon'){
+    barrel(7,1.9,0,[[1.4,0],[1.4,6],[.95,6],[.95,10],[1.8,10.6],[1.55,12]],14,dk);
+    t.sphere(C(T(7+12.4,1.9,0)),.9,[1,.55,.18],{e:1.9,s:.3},8);
+    t.box(T(1.5,3.3,0),4,.8,5.6,[.5,.18,.12],tm);
+    for(const s of[-1,1])h.cyl(C(T(-L/2+1,10.3,s*3.3),RZ(-PI/2)),1.8,1.8,12,[.6,.2,.12],{s:.5},12);
+    for(const s of[-1,1])h.box(T(-L/2+7,10.3,s*3.3),.5,3.8,3.8,sg,mt);
+    h.cyl(T(L/2-3,9.4,3.6),.35,.35,2.4,[.9,.7,.2],{e:.8},6)}
+  else if(k==='battlemaster'){
+    for(let j=0;j<5;j++)for(const r2 of[0,1])h.box(T(L/2-2.4+r2*1.6,9+(r2?-.9:.4),(j-2)*2.2),1.2,.8,1.7,dk,mt);
+    for(const s of[-1,1])for(let q=0;q<3;q++)t.cyl(C(T(2.6+q*1.1,3,s*5.4*ts),RZ(.45*s)),.35,.35,1.8,sg,mt,6);
+    t.box(T(-7.4*ts,1.4,0),2.4,2.4,6.4,wd,tm);t.box(T(4.2*ts,3.5,0),1.2,.25,1.2,[.85,.12,.1],{e:.5});
+    t.box(T(4.2*ts,3.5,0),.35,.25,3.4,[.85,.12,.1],{e:.5})}
+  else if(k==='marauder'){
+    h.box(C(T(L/2+1.8,5.4,0),RZ(-.12)),1,4.6,Wd+1.4,[.38,.32,.26],mt);
+    for(const s of[-1,1])h.box(C(T(L/2-1.2,5.6,s*(Wd/2-1)),RZ(-.3)),3.4,.6,.6,sg,mt);
+    h.box(C(T(-L/2+2,10.6,-4.5),RZ(.75)),9,.8,.8,dk,mt);h.box(T(-L/2+7.4,13.4,-4.5),.7,2.2,.7,dk,mt);
+    for(const s of[-1,1])t.box(T(1,2.4,s*4.4*ts),5,2.2,.5,rust,{s:.2});
+    t.box(T(-1,3.7,0),3,.6,4,[.42,.34,.24],{s:.3})}
+  else if(k==='scud'){
+    h.box(T(L/2-5,9.9,0),6.2,3,Wd-3,W,tm);h.box(T(L/2-2.5,10.6,0),.4,1.6,Wd-4,[.2,.28,.32],{s:.8});
+    for(const s of[-1,1])t.box(C(T(-5,2.6,s*1.9),RZ(.6)),15,.6,.6,dk,mt);
+    t.box(T(-4,1.6,0),.9,3.2,3.4,sg,mt);t.box(T(-9,1.4,0),2,2.6,3.8,wd,tm);
+    t.lathe(C(T(-8,3,0),RZ(.6-PI/2)),[[.9,0],[1.5,.1],[1.5,10.5],[1.15,13.5],[.1,17.5]],14,[.84,.82,.72],{s:.5});
+    t.lathe(C(T(-8,3,0),RZ(.6-PI/2)),[[1.52,6],[1.52,6.9],[1.5,6.9],[1.5,6]],14,[.7,.12,.1],{s:.4});
+    t.lathe(C(T(-8,3,0),RZ(.6-PI/2),T(0,13.5,0)),[[1.15,0],[.1,4]],14,[.72,.15,.12],{s:.4})}
+  else if(k==='paladin'){
+    t.box(T(-3.5*ts,3.8,3.4*ts),2.2,1.6,2.2,wd,tm);t.sphere(T(-3.5*ts,5.1,3.4*ts),1.1,[.78,.82,.86],{s:.8},12);
+    t.lathe(C(T(-3.5*ts,5.4,3.4*ts),RZ(.5-PI/2)),[[.28,0],[.22,3.4],[.42,3.4],[.42,3.9]],8,[.4,.8,1],{e:1.5});
+    for(const s of[-1,1]){h.box(T(1,8.2,s*(Wd/2+1.3)),L*.5,1.6,.8,Wl,tm);for(let q=0;q<3;q++)t.box(T((1+q*1.6)*ts,3.6,-s*3.8*ts*0+s*2.9),.9,.5,.9,Wl,tm)}
+    t.box(T(-6.2*ts,3.2,-3*ts),1.2,1.2,1.2,[.3,.5,.9],{e:.7})}
+  else if(k==='overlord'){
+    t.box(T(-1.8*ts,4.4,0),6.6,3,6.8,wd,tm);t.box(T(-1.8*ts,6.2,0),5.2,.6,5.4,Wl,tm);
+    t.lathe(C(T(1.8*ts,5.8,0),RZ(-PI/2)),[[.55,0],[.55,6],[.8,6],[.8,6.6]],8,dk,mt);
+    t.cyl(T(-4.6*ts,6.4,2.2),.14,.1,10,dk,mt,5);t.cyl(T(-4.6*ts,6.4,-2.2),.14,.1,8,dk,mt,5);
+    for(const s of[-1,1]){t.box(T(0,1.4,s*7.2*ts),7,2.4,1.6,wd,tm);h.box(T(0,9.8,s*5.6),L*.55,.6,1.2,[.9,.3,.2],tm)}}
+  else if(k==='nukecannon'){
+    barrel(8*ts,2.4,0,[[2.7,0],[2.7,10],[2.1,10.5],[2.1,15]],18,wd);
+    t.torus(C(T(15*ts,2.4,0),RZ(-PI/2)),2.7,.4,[.95,.8,.12],{e:.9},18,5);
+    t.torus(C(T(8*ts+3,2.4,0),RZ(-PI/2)),2.75,.28,[.95,.8,.12],{e:.9},18,5);
+    for(const s of[-1,1]){h.box(T(-2,10.2,s*4.8),9,2.6,2.2,[.75,.62,.15],tm);h.box(T(-2,11.6,s*4.8),9.4,.3,2.6,[.2,.9,.3],{e:1.2})}
+    t.box(T(-7.4*ts,1.5,0),3,2.8,8,wd,tm)}
+  return g}
 function buildTanks(){
   MB.minSp=.38;MB.trim=false;
   const cls={light:{kind:'light'},med:{kind:'med',len:24,wid:11.5,bar:1,bl:15,ts:1},heavy:{kind:'heavy',len:27,wid:13,heavy:1,skirt:1,bar:2,bl:15,ts:1.1}};
   MOD.tk={};for(const k in cls){const g=genTank(cls[k]);MOD.tk[k]={h:mkInstanced(g.hull,360),t:mkInstanced(g.tur,360),tx:g.tx,ty:g.ty,n:0,sc:k==='heavy'?1.1:1}}
   const big={mam:{kind:'heavy',len:30,wid:14,heavy:1,skirt:1,bar:2,bl:18,ts:1.25,pods:1},apoc:{kind:'heavy',len:34,wid:16,heavy:1,skirt:1,bar:3,bl:20,ts:1.4,pods:1,dome:1}};
   MOD.big={};for(const k in big){const g=genTank(big[k]);MOD.big[k]={h:upload(g.hull),t:upload(g.tur),tx:g.tx,ty:g.ty}}
+  for(const k in GENP){const g=genGen(k);MOD.big[k]={h:upload(g.hull),t:upload(g.tur),tx:g.tx,ty:g.ty}}
   MB.minSp=0}
 const tkCls=t=>(t==='red'||t==='yellow'||t==='pink')?'light':(t==='black'||t==='lead')?'heavy':'med';
-const _tc={};function tankCol(t){if(_tc[t])return _tc[t];const c=hx3(BT[t].col),g=[.3,.32,.27],k=.5;return _tc[t]=[(c[0]*(1-k)+g[0]*k)*.62,(c[1]*(1-k)+g[1]*k)*.62,(c[2]*(1-k)+g[2]*k)*.62]}
+const _tc={};function tankCol(t){if(_tc[t])return _tc[t];if(BT[t].gen){const c=hx3(BT[t].col);return _tc[t]=[c[0]*.95,c[1]*.95,c[2]*.95]}const c=hx3(BT[t].col),g=[.3,.32,.27],k=.5;return _tc[t]=[(c[0]*(1-k)+g[0]*k)*.62,(c[1]*(1-k)+g[1]*k)*.62,(c[2]*(1-k)+g[2]*k)*.62]}
 function nearTower(x,y,R){let best=null,bd=R*R;for(const t of G.towers){if(!t.built)continue;const d=(t.x-x)*(t.x-x)+(t.y-y)*(t.y-y);if(d<bd){bd=d;best=t}}return best}
 function tankPose(b,tm,s,tx,ty){
   if(b.va===undefined){b.va=b.ang;b.ta=b.ang}
@@ -977,7 +1067,7 @@ function tankPose(b,tm,s,tx,ty){
   const Mh=M4.chain(M4.T(b.x,gy+bob,b.y),M4.RY(-b.va),M4.RZ(pitch),M4.S(s));
   const Mt=M4.chain(M4.T(b.x,gy+bob,b.y),M4.RY(-b.va),M4.RZ(pitch),M4.S(s),M4.T(tx,ty,0),M4.RY(-rel));
   return{Mh,Mt,gy}}
-function drawBig(P,b,tm){const T=BT[b.type],k=b.type==='dread'?'apoc':'mam',m=MOD.big[k],s=T.r/10*(b.type==='dread'?.98:1.05),c=tankCol(b.type);
+function drawBig(P,b,tm){const T=BT[b.type],k=T.gen?b.type:b.type==='dread'?'apoc':'mam',m=MOD.big[k],s=T.gen?T.sc:T.r/10*(b.type==='dread'?.98:1.05),c=tankCol(b.type);
   const q=tankPose(b,tm,s,m.tx,m.ty);gl.uniform3f(uloc(P,'uMul'),c[0],c[1],c[2]);drawMesh(P,m.h,q.Mh);drawMesh(P,m.t,q.Mt);gl.uniform3f(uloc(P,'uMul'),1,1,1)}
 
 /* ---------- per-upgrade visual overhaul ---------- */
@@ -1670,7 +1760,7 @@ function ambientFx(tm){
     const fl=.75+.25*Math.sin(tm*13+fi*3.1)+.12*Math.sin(tm*29+fi);
     bb(true,f.x,gy+f.h*.6,f.y,(18+8*fl)*f.sz,'glow',2.6*fl,.95*fl,.2,.55);bb(true,f.x+Math.sin(tm*7+fi)*1.6,gy+f.h*.9+3*fl,f.y,(8+4*fl)*f.sz,'glow',3.2,1.7,.45,.7)}
   let n=0;
-  for(const b of G.bal){if(b.dead||n>140)continue;const T=BT[b.type],big=!!T.hp,va=b.va===undefined?b.ang:b.va,ca=Math.cos(va),sa=Math.sin(va),s=T.r/10*(big?1.6:1),gy=HFN(b.x,b.y)||0;n++;
+  for(const b of G.bal){if(b.dead||n>140)continue;const T=BT[b.type],big=!!T.hp,va=b.va===undefined?b.ang:b.va,ca=Math.cos(va),sa=Math.sin(va),s=T.gen?T.sc:T.r/10*(big?1.6:1),gy=HFN(b.x,b.y)||0;n++;
     for(let k=0;k<3;k++){const ph=((tm*1.3+k/3+b.id*.37)%1),back=(10+ph*34)*s,ox=Math.sin(b.id*3.1+k*2)*5*s;
       bb(false,b.x-ca*back-sa*ox,gy+3+ph*9*s,b.y-sa*back+ca*ox,(7+ph*16)*s,'smoke',dc[0],dc[1],dc[2],.2*(1-ph)*(1-ph))}
     const ex=b.x-ca*11*s-sa*3.5*s,ez=b.y-sa*11*s+ca*3.5*s,ph2=((tm*2.2+b.id*.21)%1);
@@ -1762,7 +1852,7 @@ function postFx(tm){
 /* ---------- overlay ---------- */
 function drawOverlay(){
   const c=ctx;c.setTransform(DPR,0,0,DPR,0,0);c.clearRect(0,0,VW,VH);
-  for(const b of G.bal){if(b.dead)continue;const T=BT[b.type];if(!T.hp)continue;const p=proj(b.x,b.y,(b.type==='dread'?52:44)+34),bw=b.type==='dread'?64:44,pc=Math.max(0,b.hp/T.hp);
+  for(const b of G.bal){if(b.dead)continue;const T=BT[b.type];if(!T.hp)continue;const p=proj(b.x,b.y,T.bh||((b.type==='dread'?52:44)+34)),bw=T.bw||(b.type==='dread'?64:44),pc=Math.max(0,b.hp/T.hp);
     c.fillStyle='rgba(0,0,0,.7)';c.fillRect(p[0]-bw/2,p[1]-3,bw,6);c.fillStyle=pc>.5?'#7bd15a':pc>.25?'#e3c244':'#e0432e';c.fillRect(p[0]-bw/2+1,p[1]-2,(bw-2)*pc,4)}
   for(const t of G.towers){if(!t.built){if(t.bt>=1.55){const p=proj(t.x,t.y,60),pr=Math.min(1,(t.bt-1.65)/1.15);if(pr>=0){c.fillStyle='rgba(0,0,0,.7)';c.fillRect(p[0]-22,p[1]-3,44,6);c.fillStyle='#ffcc33';c.fillRect(p[0]-21,p[1]-2,42*Math.max(0,pr),4)}}continue}
     const p=proj(t.x,t.y+30,0);let i=0;for(const L of t.lvl){for(let k=0;k<L;k++){const x=p[0]+(i?10:-26)+k*8,y=p[1];c.fillStyle=i?'#ffcc33':'#e8e6dc';c.strokeStyle='#111';c.lineWidth=1;c.beginPath();c.moveTo(x,y-4);c.lineTo(x+3.6,y);c.lineTo(x,y+4);c.lineTo(x-3.6,y);c.closePath();c.fill();c.stroke()}i++}}
@@ -1923,11 +2013,12 @@ cv.addEventListener('pointerleave',()=>{MIN=false});
 function edgePan(){if(!SET.edge||!MIN||camDrag||menuOpen||!G||!CAMB||!document.hasFocus())return;const r=cv.getBoundingClientRect(),m=16;let dx=0,dz=0;if(MX<m)dx=-1;else if(MX>r.width-m)dx=1;if(MY<m)dz=-1;else if(MY>r.height-m)dz=1;if(!dx&&!dz)return;
   const st=CAMB.dist*CAMS.zoom*.012,c=Math.cos(CAMS.yaw),s=Math.sin(CAMS.yaw);CAMS.ox+=(c*dx-s*dz)*st;CAMS.oz+=(s*dx+c*dz)*st;updateCamera()}
 const TNAME={light:'Scout',med:'Battle tank',heavy:'Heavy tank',zep:'Mammoth',dread:'Apocalypse'},TCOL={light:'#c9b06a',med:'#8aa070',heavy:'#7a8794',zep:'#b0705a',dread:'#e04a3a'};
+const GKEYS=['scorpion','gattling','marauder','dragon','battlemaster','scud','paladin','overlord','nukecannon'];for(const k of GKEYS){TNAME[k]=BT[k].nm;TCOL[k]=BT[k].col}
 let waveSig='';
 function updWave(){if(!G)return;const n=G.active?G.round:G.round+1,sig=n+'|'+G.active;if(sig===waveSig)return;waveSig=sig;const el=$('wave');if(!el)return;
   if(!G.endless&&n>MAXR){el.innerHTML='<span>Final wave reached</span>';return}
-  const ev=roundDef(n),cnt={};for(const e of ev){const k=BT[e.type].big?e.type:tkCls(e.type);cnt[k]=(cnt[k]||0)+1}
-  el.innerHTML='<span style="width:100%;color:#9aa6ad">'+(G.active?'Wave '+n+' &mdash; engaging':'Wave '+n)+'</span>'+['light','med','heavy','zep','dread'].filter(k=>cnt[k]).map(k=>'<span class="wc'+(k==='zep'||k==='dread'?' hv':'')+'"><i style="background:'+TCOL[k]+'"></i>'+TNAME[k]+' <b>'+cnt[k]+'</b></span>').join('')}
+  const ev=roundDef(n),cnt={};for(const e of ev){const k=BT[e.type].hp?e.type:tkCls(e.type);cnt[k]=(cnt[k]||0)+1}
+  el.innerHTML='<span style="width:100%;color:#9aa6ad">'+(G.active?'Wave '+n+' &mdash; engaging':'Wave '+n)+'</span>'+['light','med','heavy','scorpion','gattling','marauder','dragon','battlemaster','scud','paladin','zep','overlord','nukecannon','dread'].filter(k=>cnt[k]).map(k=>'<span class="wc'+(BT[k]&&BT[k].big?' hv':'')+'"><i style="background:'+TCOL[k]+'"></i>'+TNAME[k]+' <b>'+cnt[k]+'</b></span>').join('')}
 const tipEl=$('tip');
 function showTip(type,ev){const D=TD[type],s=D.base,rows=[['Cost','$'+cost(D.cost)]];if(s.range)rows.push(['Range',s.range>=9000?'Global':s.range]);if(s.dmg!==undefined&&type!=='cryo')rows.push(['Damage',s.dmg]);if(s.cd)rows.push(['Rate',(1/s.cd).toFixed(1)+'/s']);if(s.blast)rows.push(['Blast',s.blast]);if(s.income)rows.push(['Income','+$'+s.income+'/wave']);if(s.slow)rows.push(['Slow',Math.round(s.slow*100)+'%']);
   tipEl.innerHTML='<h4>'+D.name.toUpperCase()+'</h4><div style="margin-bottom:5px">'+D.desc+'</div>'+rows.map(r=>'<div class="r"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>').join('')+'<div style="margin-top:5px;color:#76858f">Hotkey '+((TORDER.indexOf(type)+1)%10)+'</div>';
@@ -1990,7 +2081,7 @@ let _rz=0;function onResize(){if(sizeView()&&GLOK)allocTargets();setupCamera()}
 new ResizeObserver(()=>{clearTimeout(_rz);_rz=setTimeout(onResize,60)}).observe(cv.parentElement);window.addEventListener('orientationchange',()=>setTimeout(onResize,300));
 newGame(0,1);G.paused=true;showMenu();
 
-window.__IS={camb:()=>CAMB,mkT:(ty,x,y)=>{const t=mkTower(ty,x,y);G.towers=[t];t.built=true;t.bt=9;return t},CAMS,updateCamera,iconCanvas,MOD,newGame,tick,placeTower,upgrade,startRound,sell,validSpot,get G(){return G},TD,TORDER,MAPS,cost,roundDef,render,rbeType,BT,distToPath,buildPath,menuState:()=>menuOpen};
+window.__IS={newBal,camb:()=>CAMB,mkT:(ty,x,y)=>{const t=mkTower(ty,x,y);G.towers=[t];t.built=true;t.bt=9;return t},CAMS,updateCamera,iconCanvas,MOD,newGame,tick,placeTower,upgrade,startRound,sell,validSpot,get G(){return G},TD,TORDER,MAPS,cost,roundDef,render,rbeType,BT,distToPath,buildPath,menuState:()=>menuOpen};
 })();
 </script>
 </body>
