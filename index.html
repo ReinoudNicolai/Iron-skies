@@ -36,7 +36,7 @@ canvas#radar{width:100%;display:block;aspect-ratio:244/137;background:#000;borde
 .bb .nm{color:#f0d890;letter-spacing:0}
 .bb .cost{color:#f0d46a;font-size:13px}
 .bb.sel{outline:2px solid #ff4a3c;outline-offset:-1px}
-.bb.dis{filter:saturate(.35) brightness(.75)}
+.bb.dis{opacity:.5}
 .bb.dis .cost{color:#ff6a5a}
 .bb .key{position:absolute;top:4px;left:6px;font-size:11px;color:#fff3b8;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;z-index:2}
 #info{font-size:12px;line-height:1.35;min-height:120px;color:#d8c690}
@@ -98,7 +98,7 @@ canvas#radar{border:1px solid #2a5c59;background:#03100f;box-shadow:inset 0 0 24
 .bb .cost{color:var(--am2);font-size:12px;letter-spacing:1px}
 .bb .key{top:6px;left:7px;font-size:10px;color:var(--am2);background:rgba(6,9,11,.8);border:1px solid #3a4854;padding:0 4px;text-shadow:none;line-height:14px}
 .bb.sel{border-color:var(--am2);background:linear-gradient(180deg,#2d2615,#14100a);box-shadow:inset 0 0 16px rgba(210,160,66,.3)}
-.bb.dis{filter:saturate(.3) brightness(.7)}.bb.dis .cost{color:#a4574d}
+.bb.dis{filter:none;opacity:.45}.bb.dis .cost{color:#a4574d}#build,#build .bb{transform:translateZ(0);backface-visibility:hidden}
 #info{color:var(--tx);font-size:12px;line-height:1.4}
 #info h3{color:var(--am2);font-size:14px;letter-spacing:4px;margin:0 0 6px;padding-bottom:5px;border-bottom:1px solid var(--ln)}
 #info .st{color:var(--dm);padding:2px 0;border-bottom:1px solid #141c23;letter-spacing:1px;font-size:11px;text-transform:uppercase}
@@ -533,6 +533,7 @@ function ac(){
     // reverb send
     const L=Math.floor(a.sampleRate*2.2),ir=a.createBuffer(2,L,a.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<L;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/L,3.2)}
     AU.rev=a.createConvolver();AU.rev.buffer=ir;AU.revIn=a.createGain();AU.revIn.gain.value=.5;AU.revIn.connect(AU.rev);AU.rev.connect(AU.sfx);
+    AU.drv=a.createWaveShaper();{const n=1024,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=Math.tanh(x*2.6)/Math.tanh(2.6)}AU.drv.curve=c;AU.drv.oversample='2x'}AU.drvG=a.createGain();AU.drvG.gain.value=.85;AU.drv.connect(AU.drvG);AU.drvG.connect(AU.sfx);
     const NL=a.sampleRate*2;AU.nb=a.createBuffer(1,NL,a.sampleRate);const nd=AU.nb.getChannelData(0);for(let i=0;i<NL;i++)nd[i]=Math.random()*2-1;
     applyVol();startAmb()}catch(e){sound.on=false;return null}}
   if(sound.ctx.state==='suspended')sound.ctx.resume().catch(()=>{});return sound.ctx}
@@ -549,7 +550,7 @@ function roboHum(){const a=ac();if(!a||!sound.on)return null;const t=a.currentTi
   return()=>{const t2=a.currentTime;g.gain.cancelScheduledValues(t2);g.gain.setTargetAtTime(0,t2,.05);setTimeout(()=>{try{o.stop();o2.stop();am.stop()}catch(e){}},400)}}
 function sfx(kind,wx,wy){
   if(!sound.on||!G)return;const a=sound.ctx;if(!a||a.state!=='running')return;const now=performance.now(),gap=G.speed>2?110:G.speed>1?70:40;if(now-(sound.last[kind]||0)<gap)return;sound.last[kind]=now;
-  const t=a.currentTime;let out=kind==='comm'||kind==='commEnd'||kind==='ui'||kind==='bad'||kind==='up'?AU.ui:AU.sfx;
+  const t=a.currentTime;const GUN={shot:1,mg:1,snipe:1,cannon:1,heavy:1,boom:1,pop:1};let out=kind==='comm'||kind==='commEnd'||kind==='ui'||kind==='bad'||kind==='up'?AU.ui:(GUN[kind]&&AU.drv?AU.drv:AU.sfx);
   if(wx!==undefined&&a.createStereoPanner){try{const q=proj(wx,wy===undefined?wx:wy,0);if(q){const pn=a.createStereoPanner();pn.pan.value=Math.max(-.85,Math.min(.85,(q[0]/VW*2-1)*.85));const vg=a.createGain();const off=Math.max(0,Math.abs(q[0]/VW-.5)-.55)+Math.max(0,Math.abs(q[1]/VH-.5)-.55);vg.gain.value=Math.max(.25,1-off*1.6);pn.connect(vg);vg.connect(out);out=pn}}catch(e){}}
   const env=(g,v,at,d)=>{g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+at);g.gain.exponentialRampToValueAtTime(0.0001,t+at+d)};
   const rv=.93+Math.random()*.14;
@@ -557,10 +558,10 @@ function sfx(kind,wx,wy){
   const noise=(d,v,f,type,dl,rev,q,f2)=>{f*=rv;if(f2)f2*=rv;const s=t+(dl||0),src=a.createBufferSource(),g=a.createGain(),fl=a.createBiquadFilter();src.buffer=AU.nb;fl.type=type||'lowpass';fl.frequency.setValueAtTime(f,s);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,s+d);if(q)fl.Q.value=q;
     g.gain.setValueAtTime(0.0001,s);g.gain.exponentialRampToValueAtTime(v,s+.004);g.gain.exponentialRampToValueAtTime(0.0001,s+d);src.connect(fl);fl.connect(g);g.connect(out);if(rev)g.connect(AU.revIn);src.start(s,Math.random()*1.5,d+.05)};
   switch(kind){
-   case'shot':noise(.012,.16,7000,'highpass');noise(.09,.18,1800,'bandpass',0,1,1.1,900);tone(180,70,.06,'sine',.08);noise(.25,.04,700,'lowpass',.04,1);break;
-   case'mg':noise(.01,.12,6500,'highpass');noise(.05,.15,1500,'bandpass',0,0,1.4,800);tone(130,70,.045,'sine',.07);break;
-   case'snipe':noise(.03,.3,5000,'highpass');noise(.4,.22,1400,'lowpass',.0,1,0,300);tone(140,50,.22,'sine',.18);break;
-   case'cannon':noise(.02,.25,5000,'highpass');noise(.6,.42,1100,'lowpass',0,1,0,120);tone(95,32,.45,'sine',.42);noise(.9,.08,400,'lowpass',.28,1,0,90);tone(2200,1800,.04,'square',.015,.06);break;
+   case'shot':noise(.012,.22,8000,'highpass');tone(2400,1800,.012,'square',.03);noise(.09,.24,1400,'bandpass',0,1,1.2,700);tone(160,55,.08,'sine',.16);noise(.4,.06,600,'lowpass',.05,1,0,180);break;
+   case'mg':noise(.01,.2,7500,'highpass');noise(.07,.26,950,'bandpass',0,0,1.3,450);tone(120,45,.09,'sine',.2);noise(.25,.05,500,'lowpass',.03,1);if(Math.random()<.35)tone(3300,3100,.06,'sine',.012,.12);break;
+   case'snipe':noise(.02,.4,7000,'highpass');tone(3200,700,.06,'sawtooth',.03);noise(.55,.32,1800,'lowpass',0,1,0,260);tone(130,38,.32,'sine',.28);noise(.7,.08,700,'lowpass',.36,1,0,150);break;
+   case'cannon':noise(.025,.35,6000,'highpass');noise(.7,.5,1200,'lowpass',0,1,0,110);tone(80,24,.6,'sine',.5);tone(160,60,.2,'triangle',.12);noise(1,.1,420,'lowpass',.32,1,0,80);noise(.8,.05,380,'lowpass',.64,1,0,70);tone(420,380,.05,'square',.02,.42);tone(520,480,.04,'square',.018,.5);break;
    case'arc':tone(1100,180,.16,'sawtooth',.06);noise(.12,.08,5000,'bandpass',0,0,3);tone(60,58,.15,'square',.03);break;
    case'pop':noise(.02,.18,3200,'bandpass',0,0,1);noise(.4,.28,1000,'lowpass',0,1,0,180);tone(90,32,.32,'sine',.24);noise(.3,.04,2600,'bandpass',.12,0,3,1200);break;
    case'boom':noise(.03,.3,3000,'bandpass',0,0,.8);noise(1.1,.48,800,'lowpass',0,1,0,90);tone(70,22,.8,'sine',.45);noise(.6,.07,2400,'bandpass',.18,1,2,700);break;
@@ -573,6 +574,7 @@ function sfx(kind,wx,wy){
      g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(.16,t+.6);g.gain.linearRampToValueAtTime(.12,t+1.6);g.gain.linearRampToValueAtTime(0.0001,t+2.4);src.connect(fl);fl.connect(g);g.connect(out);src.start(t);src.stop(t+2.5);lfo.start(t);lfo.stop(t+2.5);break}
    case'flyby':noise(3.2,.26,300,'bandpass',0,1,1.2,1800);noise(3.2,.12,90,'lowpass');break;
    case'far':noise(1.4,.18,320,'lowpass',.05,1,0,80);tone(60,25,1,'sine',.12,.05);break;
+   case'heavy':noise(.03,.4,5000,'highpass');noise(1.1,.55,900,'lowpass',0,1,0,70);tone(60,18,1,'sine',.6);tone(120,40,.35,'triangle',.15);noise(1.4,.12,300,'lowpass',.4,1,0,60);noise(.6,.05,2400,'bandpass',.15,1,2,800);break;
    case'thud':noise(.3,.3,500,'lowpass',0,1);tone(70,30,.25,'sine',.25);break;
    case'b2':noise(4.5,.3,220,'bandpass',0,1,1.4,900);noise(4.5,.16,70,'lowpass');tone(48,44,4,'sine',.12);break;
    case'leak':tone(880,880,.12,'square',.05);tone(660,660,.14,'square',.05,.14);break;
@@ -712,7 +714,7 @@ function updTower(t,dt){
      t.ang=Math.atan2(tg.y-t.y,tg.x-t.x);const pts=[[t.x,t.y-2]];for(const b of list)pts.push([b.x,b.y]);G.fx.push({k:'bolt',pts,life:.16,max:.16});
      for(const b of list){if(b.dead)continue;if(s.stun>0)ccStun(b,s.stun);hit(b,s.dmg,'energy',false)}sfx('arc',t.x,t.y);t.flash=.15;break}
    case'howitzer':case'jet':case'moab':{const d0=Math.hypot(tg.x-t.x,tg.y-t.y),T=Math.max(t.type==='moab'?.9:.25,d0/s.spd),p=predict(tg,T);t.ang=Math.atan2(p.y-t.y,p.x-t.x);
-     G.proj.push({k:'s',ty:t.type,x0:t.x,y0:t.y,x1:p.x,y1:p.y,t:0,T,blast:s.blast,dmg:s.dmg,kind:s.kind,x:t.x,y:t.y});sfx(t.type==='moab'?'launch':t.type==='jet'?'bombdrop':'cannon',t.x,t.y);t.flash=.12;break}
+     G.proj.push({k:'s',ty:t.type,x0:t.x,y0:t.y,x1:p.x,y1:p.y,t:0,T,blast:s.blast,dmg:s.dmg,kind:s.kind,x:t.x,y:t.y});sfx(t.type==='moab'?'launch':t.type==='jet'?'bombdrop':'heavy',t.x,t.y);t.flash=.12;break}
    case'cryo':{let any=false;
      for(const b of G.bal){if(b.dead||!onScreen(b))continue;if(Math.hypot(b.x-t.x,b.y-t.y)>range)continue;if(immune(b.type,'cold'))continue;any=true;
        b.slow=Math.max(b.slow,s.slow*ccRes(b));b.slowT=s.slowT;if(s.freeze)ccStun(b,s.freeze);if(s.dmg>0)hit(b,s.dmg,'cold',false)}
@@ -811,7 +813,7 @@ function validSpot(x,y,ty){ty=ty||G.build;if(ty==='moneyplat'&&needYard(x,y))ret
   for(const q of G.bg.ponds)if(Math.hypot(q.x-x,q.y-y)<q.r*1.25)return false;
   {let lo=1e9,hi=-1e9;for(let a=0;a<8;a++){const h=HFN(x+Math.cos(a*.785)*24,y+Math.sin(a*.785)*24);lo=Math.min(lo,h);hi=Math.max(hi,h)}if(hi-lo>24)return false}
   return true}
-const LIMIT={moab:1,b2:2};function atLimit(type){return LIMIT[type]&&G.towers.filter(t=>t.type===type).length>=LIMIT[type]}
+const LIMIT={moab:1,b2:2};function atLimit(type){return !!LIMIT[type]&&G.towers.filter(t=>t.type===type).length>=LIMIT[type]}
 function placeTower(type,x,y){
   if(atLimit(type)){say('Limit reached: '+LIMIT[type]+' '+TD[type].name+(LIMIT[type]>1?'s':'')+' per map',true);sfx('bad');return false}
   const c=cost(TD[type].cost);
@@ -2228,7 +2230,7 @@ let CAM={VP:M4.id(),IVP:M4.id(),V:M4.id(),eye:[WX/2,600,800]},LVP=M4.id();
 const SUN=(()=>{const v=[-.52,.78,-.34],l=Math.hypot(...v);return v.map(a=>a/l)})();
 function viewFor(tz,dist,pitch,fov,yaw,ox,oz){const SW=VW,SH=VH;yaw=yaw||0;ox=ox||0;oz=oz||0;const tx=WX/2+ox,tzz=tz+oz,cp=Math.cos(pitch),e=[tx+Math.sin(yaw)*cp*dist,Math.sin(pitch)*dist,tzz+Math.cos(yaw)*cp*dist],V=M4.look(e,[tx,0,tzz],[0,1,0]),P=M4.persp(fov,SW/SH,40,8000);return{V,P,VP:M4.mul(P,V),e}}
 let CAMB=null;const CAMS={yaw:0,pitch:38*Math.PI/180,zoom:.9,ox:0,oz:0};
-function updateCamera(){if(!CAMB)return;const S=CAMS;S.pitch=Math.max(.42,Math.min(1.15,S.pitch));S.zoom=Math.max(.1,Math.min(1.25,S.zoom));S.ox=Math.max(-WX*.32,Math.min(WX*.32,S.ox));S.oz=Math.max(-WZ*.3,Math.min(WZ*.3,S.oz));
+function updateCamera(){if(!CAMB)return;const S=CAMS;S.pitch=Math.max(.42,Math.min(1.15,S.pitch));S.zoom=Math.max(.1,Math.min(1.25,S.zoom));{const f=Math.max(.3,Math.min(1,(1.3-S.zoom)/1.1)),tz=CAMB.tz;S.ox=Math.max((-WX/2-30)*f,Math.min((WX/2+30)*f,S.ox));S.oz=Math.max((-tz+40-30)*f,Math.min((WZ-tz+30)*f,S.oz))}
   const c=viewFor(CAMB.tz,CAMB.dist*S.zoom,S.pitch,CAMB.fov,S.yaw,S.ox,S.oz);CAM={VP:c.VP,V:c.V,IVP:M4.inv(c.VP),eye:c.e,tz:CAMB.tz,dist:CAMB.dist}}
 function camReset(){CAMS.yaw=0;CAMS.pitch=38*Math.PI/180;CAMS.zoom=.9;CAMS.ox=0;CAMS.oz=0;updateCamera()}
 function setupCamera(){
@@ -2612,12 +2614,12 @@ function drawRadar(){
 }
 function updateUI(){
   if(!G)return;drawRadar();updWave();if(!G.active&&SET.auto&&G.round>0&&!G.over&&(updateUI.c=(updateUI.c||0)+1)%15===0)syncCtl();
-  hCash.textContent=G.cash;hRound.textContent=G.round;hLives.textContent=G.lives;
+  {const c=String(G.cash),r=String(G.round),l=String(Math.max(0,G.lives));if(hCash.textContent!==c)hCash.textContent=c;if(hRound.textContent!==r)hRound.textContent=r;if(hLives.textContent!==l)hLives.textContent=l}
   const sig=[G.sel?G.sel.id+':'+G.sel.lvl+G.sel.mode+':'+(G.sel.paint||0)+':'+Math.floor(G.sel.spent)+':'+Math.ceil(G.sel.dis||0)+(G.empOn?'e':'')+':'+(G.sel.earned||0)+':'+(G.trucks||[]).length+':'+['A','B'].map((pp,pi)=>{const u=TD[G.sel.type][pp][G.sel.lvl[pi]];return u&&G.cash>=cost(u[1])?1:0}).join('')+':'+G.sel.s.cd:'none',G.build].join('|');
   if(sig!==sigCache){sigCache=sig;
     infoEl.innerHTML=G.sel?infoHTML(G.sel):(G.build?'<h3>'+TD[G.build].name.toUpperCase()+'</h3><div class="st">'+TD[G.build].desc+'</div><div class="st" style="margin-top:6px">Tap the map to place. Right-click / Esc to cancel.</div>':'<div class="st">Select a structure on the map, or choose one to build.</div>')}
   const bs=G.cash+'|'+G.build+'|'+G.mult+'|'+G.towers.length;
-  if(bs!==buildSig){buildSig=bs;for(const b of buildEl.children){const t=b.dataset.type;b.classList.toggle('dis',G.cash<cost(TD[t].cost)||atLimit(t));b.classList.toggle('sel',G.build===t)}}
+  if(bs!==buildSig){buildSig=bs;for(const b of buildEl.children){const t=b.dataset.type;b.classList.toggle('dis',!!(G.cash<cost(TD[t].cost)||atLimit(t)));b.classList.toggle('sel',G.build===t)}}
 }
 function syncCtl(){
   if(!G)return;goBtn.textContent=G.active?'Round '+G.round+' in progress…':(G.round>=MAXR&&!G.endless&&G.won?'Start round '+(G.round+1):'Start round '+(G.round+1));
